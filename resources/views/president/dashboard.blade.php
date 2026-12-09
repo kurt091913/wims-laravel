@@ -1,0 +1,94 @@
+@extends('layouts.app')
+@section('title', $dashboardTitle ?? 'Administrator Dashboard')
+@section('content')
+@php
+    $ongoingComplaints = $complaints->reject(fn ($complaint) => in_array(strtolower((string) $complaint->status), ['completed', 'resolved'], true))->count();
+    $completedComplaints = $complaintCount - $ongoingComplaints;
+    $outOfStockCount = $criticalStockItems->filter(fn ($item) => (float) $item->quantity <= 0)->count();
+    $lowStockCount = $criticalStockItems->count() - $outOfStockCount;
+    $criticalStockTable = [
+        'columns' => ['SKU', 'Item', 'Category', 'On hand', 'Minimum', 'Status'],
+        'rows' => $criticalStockItems->map(fn ($item) => [$item->sku, $item->name, $item->category ?: 'Uncategorized', number_format($item->quantity,2).' '.$item->unit, number_format($item->reorder_level,2).' '.$item->unit, (float) $item->quantity <= 0 ? 'Out of Stock' : 'Under Stocks'])->all(),
+        'empty' => 'No low- or under-stock items.',
+    ];
+    $dashboardDetails = [
+        'complaints' => [['label' => 'Ongoing complaints', 'value' => number_format($ongoingComplaints)], ['label' => 'Completed complaints', 'value' => number_format($completedComplaints)]],
+        'collected' => [['label' => 'Paid Homeowners Fee collected', 'value' => '₱'.number_format($collected,2)], ['label' => 'Activity expenses', 'value' => '−₱'.number_format($activityCosts,2)], ['label' => 'Available funds', 'value' => '₱'.number_format($availableFunds,2)]],
+        'expenses' => [['label' => 'Recorded activities', 'value' => number_format($activities->count())], ['label' => 'Activity expenses', 'value' => '₱'.number_format($activityCosts,2)], ['label' => 'Available funds after expenses', 'value' => '₱'.number_format($availableFunds,2)]],
+        'funds' => [['label' => 'Paid Homeowners Fee collected', 'value' => '₱'.number_format($collected,2)], ['label' => 'Activity expenses', 'value' => '−₱'.number_format($activityCosts,2)], ['label' => 'Current available funds', 'value' => '₱'.number_format($availableFunds,2)]],
+        'stock' => [['label' => 'Out of Stock', 'value' => number_format($outOfStockCount)], ['label' => 'Under Stocks', 'value' => number_format($lowStockCount)], ['label' => 'Affected active items', 'value' => number_format($criticalStockItems->count())]],
+    ];
+@endphp
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl"><div class="card stat shadow-sm h-100 dashboard-metric-card" role="button" tabindex="0" aria-haspopup="dialog" aria-label="View Homeowner Complaints details" data-dashboard-title="Homeowner Complaints" data-dashboard-value="{{ number_format($complaintCount) }}" data-dashboard-description="Complaint totals and current status." data-dashboard-detail='@json($dashboardDetails['complaints'])'><div class="card-body"><small class="text-muted">Homeowner Complaints</small><div class="display-6">{{ number_format($complaintCount) }}</div><div class="small text-muted">Latest complaints shown below</div></div></div></div>
+    <div class="col-sm-6 col-xl"><div class="card stat shadow-sm h-100 dashboard-metric-card" role="button" tabindex="0" aria-haspopup="dialog" aria-label="View Total Amount Fund Collected details" data-dashboard-title="Total Amount Fund Collected" data-dashboard-value="₱{{ number_format($collected,2) }}" data-dashboard-description="All paid Homeowners Fee recorded in the system." data-dashboard-detail='@json($dashboardDetails['collected'])'><div class="card-body"><small class="text-muted">Total Amount Fund Collected</small><div class="h2 mb-0">₱{{ number_format($collected,2) }}</div><div class="small text-muted">Paid Homeowners Fee</div></div></div></div>
+    <div class="col-sm-6 col-xl"><div class="card stat shadow-sm h-100 dashboard-metric-card" role="button" tabindex="0" aria-haspopup="dialog" aria-label="View Activity Expenses details" data-dashboard-title="Activity Expenses" data-dashboard-value="₱{{ number_format($activityCosts,2) }}" data-dashboard-description="Activities and Expenses reports deducted from community funds." data-dashboard-detail='@json($dashboardDetails['expenses'])'><div class="card-body"><small class="text-muted">Activity Expenses</small><div class="h2 mb-0 text-primary">₱{{ number_format($activityCosts,2) }}</div><div class="small text-muted">Activities and expense reports</div></div></div></div>
+    <div class="col-sm-6 col-xl"><div class="card stat shadow-sm h-100 dashboard-metric-card" role="button" tabindex="0" aria-haspopup="dialog" aria-label="View Available Funds details" data-dashboard-title="Available Funds" data-dashboard-value="₱{{ number_format($availableFunds,2) }}" data-dashboard-description="Paid Homeowners Fee less activity expenses." data-dashboard-detail='@json($dashboardDetails['funds'])'><div class="card-body"><small class="text-muted">Available Funds</small><div class="h2 mb-0 {{ $availableFunds<0?'text-danger':'text-success' }}">₱{{ number_format($availableFunds,2) }}</div><div class="small text-muted">Collected less activity costs</div></div></div></div>
+    @if($showStockCard ?? true)<div class="col-sm-6 col-xl"><div class="card stat shadow-sm h-100 dashboard-metric-card" role="button" tabindex="0" aria-haspopup="dialog" aria-label="View Out of Stock and Under Stocks details" data-dashboard-title="Out of Stock / Under Stocks" data-dashboard-value="{{ number_format($criticalStockItems->count()) }}" data-dashboard-description="Active inventory items at or below their minimum level." data-dashboard-detail='@json($dashboardDetails['stock'])' data-dashboard-table='@json($criticalStockTable)'><div class="card-body"><small class="text-muted">Out of Stock / Under Stocks</small><div class="display-6 text-danger">{{ number_format($criticalStockItems->count()) }}</div><div class="small text-muted">Tap to view affected items</div></div></div></div>@endif
+</div>
+<x-dashboard-details-modal />
+
+@if($showMaintenanceComplaints ?? true)
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center"><span class="fw-semibold">Maintenance Complaints</span><a class="btn btn-sm btn-outline-success" href="{{ route('complaints.index') }}"><x-button-icon name="view" />View all</a></div>
+    <div class="table-responsive"><table data-table-tools class="table align-middle mb-0">
+        <thead><tr><th>#</th><th>Reference</th><th>Requester</th><th>Unit #</th><th>Issue</th><th>Status</th><th>Submitted</th><th>Action</th></tr></thead>
+        <tbody>@forelse($maintenanceComplaints as $complaint)
+            @php($status = strtolower((string) $complaint->status))
+            @php($statusClass = match($status) {'submitted'=>'badge-status-submitted','under_review'=>'badge-status-review','approved'=>'badge-status-approved','in_progress'=>'badge-status-progress','completed','closed'=>'badge-status-completed','rejected','cancelled'=>'badge-status-cancelled',default=>'badge-status-default'})
+            <tr><td data-row-number>{{ $loop->iteration }}</td><td class="fw-semibold">{{ $complaint->complaint_no }}</td><td>{{ $complaint->requester }}</td><td>{{ $complaint->location }}</td><td>{{ $complaint->title }}</td><td><span class="badge {{ $statusClass }}">{{ $status === 'submitted' ? 'Ongoing' : str($status)->replace('_',' ')->title() }}</span></td><td class="text-nowrap">{{ \Illuminate\Support\Carbon::parse($complaint->created_at)->format('M j, Y g:i A') }}</td><td><button type="button" class="btn btn-sm btn-outline-success maintenance-details-button" data-bs-toggle="modal" data-bs-target="#maintenanceComplaintModal" data-reference="{{ $complaint->complaint_no }}" data-requester="{{ $complaint->requester }}" data-unit="{{ $complaint->location }}" data-issue="{{ $complaint->title }}" data-description="{{ $complaint->description }}" data-priority="{{ str($complaint->priority)->title() }}" data-status="{{ $status === 'submitted' ? 'Ongoing' : str($status)->replace('_',' ')->title() }}" data-submitted="{{ \Illuminate\Support\Carbon::parse($complaint->created_at)->format('M j, Y g:i A') }}"><x-button-icon name="view" />View</button></td></tr>
+        @empty<tr><td colspan="8" class="text-center text-muted py-4">No maintenance complaints found.</td></tr>@endforelse</tbody>
+    </table></div>
+</div>
+@endif
+
+@if($showMaintenanceComplaints ?? true)
+<div class="modal fade" id="maintenanceComplaintModal" tabindex="-1" aria-labelledby="maintenanceComplaintModalTitle" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5" id="maintenanceComplaintModalTitle">Maintenance Complaint Details</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><div class="modal-body"><dl class="row mb-0"><dt class="col-sm-4">Reference</dt><dd class="col-sm-8" id="maintenanceDetailReference"></dd><dt class="col-sm-4">Requester</dt><dd class="col-sm-8" id="maintenanceDetailRequester"></dd><dt class="col-sm-4">Unit #</dt><dd class="col-sm-8" id="maintenanceDetailUnit"></dd><dt class="col-sm-4">Issue</dt><dd class="col-sm-8" id="maintenanceDetailIssue"></dd><dt class="col-sm-4">Description</dt><dd class="col-sm-8" id="maintenanceDetailDescription" style="white-space:pre-line"></dd><dt class="col-sm-4">Priority</dt><dd class="col-sm-8" id="maintenanceDetailPriority"></dd><dt class="col-sm-4">Status</dt><dd class="col-sm-8" id="maintenanceDetailStatus"></dd><dt class="col-sm-4">Submitted</dt><dd class="col-sm-8" id="maintenanceDetailSubmitted"></dd></dl></div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button></div></div></div></div>
+@endif
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center"><span class="fw-semibold">Homeowner Complaints</span><a class="btn btn-sm btn-outline-success" href="{{ route('neighbourhood-complaints.index') }}"><x-button-icon name="view" />View all</a></div>
+    <div class="table-responsive"><table data-table-tools class="table align-middle mb-0">
+        <thead><tr><th scope="col">#</th><th>Job Order</th><th>Requester</th><th>Unit #</th><th>Status</th><th>Complaint Photo</th><th>Completion Evidence</th>@if($canManageHomeownerComplaints ?? true)<th>Action</th>@endif</tr></thead>
+        <tbody>@forelse($complaints as $complaint)
+            @php($isCompleted=in_array(strtolower((string)$complaint->status),['completed','resolved'],true))
+            <tr>
+                <td data-row-number>{{ $loop->iteration }}</td><td><strong>{{ $complaint->complaint_no }}</strong></td><td>{{ $complaint->requester }}</td><td>{{ $complaint->location }}</td>
+                <td><span class="badge {{ $isCompleted?'badge-status-completed':'badge-status-submitted' }}">{{ $isCompleted?'Completed':'Ongoing' }}</span></td>
+                <td>@if($complaint->evidence_id)<button type="button" class="btn btn-sm btn-outline-success president-evidence-button" data-bs-toggle="modal" data-bs-target="#presidentEvidenceModal" data-image-url="{{ route('evidence.show',$complaint->evidence_id) }}" data-image-title="Photo evidence {{ $complaint->complaint_no }}"><x-button-icon name="photo" />View Attachment</button>@else<span class="text-muted">—</span>@endif</td>
+                <td>@if($isCompleted && $complaint->completion_evidence_id)<button type="button" class="btn btn-sm btn-outline-success president-evidence-button" data-bs-toggle="modal" data-bs-target="#presidentEvidenceModal" data-image-url="{{ route('evidence.show',$complaint->completion_evidence_id) }}" data-image-title="Completion evidence {{ $complaint->complaint_no }}"><x-button-icon name="view" />View Attachment</button>@else<button class="btn btn-sm btn-outline-secondary" disabled><x-button-icon name="view" />View Attachment</button>@endif</td>
+                @if($canManageHomeownerComplaints ?? true)<td>@if($isCompleted)<button class="btn btn-sm btn-success" disabled><x-button-icon name="check" />Completed</button>@else<button type="button" class="btn btn-sm btn-success president-complete-button" data-bs-toggle="modal" data-bs-target="#presidentCompleteModal" data-complete-url="{{ route('neighbourhood-complaints.complete',$complaint->id) }}" data-reference="{{ $complaint->complaint_no }}"><x-button-icon name="check" />Complete</button>@endif</td>@endif
+            </tr>
+        @empty<tr><td colspan="{{ ($canManageHomeownerComplaints ?? true) ? 8 : 7 }}" class="text-center py-4 text-muted">No homeowner complaints found.</td></tr>@endforelse</tbody>
+    </table></div>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-white fw-semibold">Homeowners Fee Not Yet Paid</div>
+    <div class="table-responsive"><table data-table-tools class="table align-middle mb-0">
+        <thead><tr><th scope="col">#</th><th>Homeowner</th><th>Unit</th><th>Category</th><th>Billing Month</th><th>Amount</th><th>Due Date</th><th>Status</th></tr></thead>
+        <tbody>@forelse($unpaidFees as $fee)@php($paymentStatus = \App\Http\Controllers\WimsController::feePaymentStatusLabel($fee))<tr><td data-row-number>{{ $loop->iteration }}</td><td>{{ $fee->homeowner }}</td><td>{{ $fee->unit_no?:'—' }}</td><td>{{ \App\Http\Controllers\WimsController::FEE_CATEGORIES[$fee->category ?? 'monthly_due'] ?? 'Monthly Due' }}</td><td>{{ \Illuminate\Support\Carbon::parse($fee->billing_month)->format('F Y') }}</td><td>₱{{ number_format($fee->amount,2) }}</td><td>{{ \Illuminate\Support\Carbon::parse($fee->due_date)->format('M d, Y') }}</td><td><span class="badge {{ $paymentStatus === 'Overdue' ? 'badge-status-cancelled' : ($paymentStatus === 'Partial Payment' ? 'badge-status-progress' : 'badge-status-review') }}">{{ $paymentStatus }}</span></td></tr>
+        @empty<tr><td colspan="8" class="text-center py-4 text-muted">All recorded Homeowners Fee entries are paid or waived.</td></tr>@endforelse</tbody>
+    </table></div>
+</div>
+
+<div class="card shadow-sm mb-4"><div class="card-header bg-white fw-semibold">Recent Activities</div><div class="table-responsive"><table data-table-tools class="table align-middle mb-0">
+        <thead><tr><th scope="col">#</th><th>Date</th><th>Activity</th><th>Description</th><th>Created By</th><th class="text-end">Cost</th></tr></thead>
+        <tbody>@forelse($activities as $activity)<tr><td data-row-number>{{ $loop->iteration }}</td><td>{{ \Illuminate\Support\Carbon::parse($activity->activity_date)->format('M d, Y') }}</td><td class="fw-semibold">{{ $activity->title }}</td><td>{{ $activity->description?:'—' }}</td><td>{{ $activity->created_by_name }}</td><td class="text-end text-danger">−₱{{ number_format($activity->cost,2) }}</td></tr>
+        @empty<tr><td colspan="6" class="text-center py-4 text-muted">No activities recorded yet.</td></tr>@endforelse</tbody>
+    </table></div></div>
+
+<div class="modal fade" id="presidentEvidenceModal" tabindex="-1" aria-labelledby="presidentEvidenceTitle" aria-hidden="true"><div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5" id="presidentEvidenceTitle">Photo Evidence</h2><button class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><div class="modal-body text-center"><img id="presidentEvidenceImage" class="img-fluid rounded" alt=""></div></div></div></div>
+@if($canManageHomeownerComplaints ?? true)
+<div class="modal fade" id="presidentCompleteModal" tabindex="-1" aria-labelledby="presidentCompleteTitle" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><form id="presidentCompleteForm" method="post" enctype="multipart/form-data">@csrf @method('PATCH')<div class="modal-header"><h2 class="modal-title fs-5" id="presidentCompleteTitle">Complete Complaint</h2><button class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><div class="modal-body"><div class="mb-3"><label class="form-label" for="presidentResolutionNotes">Resolution Notes</label><textarea class="form-control" id="presidentResolutionNotes" name="review_notes" rows="4" maxlength="2000" placeholder="Describe how the complaint was resolved"></textarea></div><div><label class="form-label" for="presidentCompletionEvidence">Photo Evidence</label><input class="form-control" id="presidentCompletionEvidence" type="file" name="evidence" accept="image/jpeg,image/png,image/webp" data-photo-evidence aria-describedby="presidentCompletionEvidenceError" required><div class="form-text">JPG, PNG, or WebP &middot; maximum 5 MB.</div><div class="invalid-feedback" id="presidentCompletionEvidenceError" aria-live="polite"></div></div></div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal"><x-button-icon name="close" />Cancel</button><button class="btn btn-success"><x-button-icon name="check" />Mark Completed</button></div></form></div></div></div>
+@endif
+
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+    document.querySelectorAll('.president-evidence-button').forEach(button=>button.addEventListener('click',()=>{const image=document.getElementById('presidentEvidenceImage');image.src=button.dataset.imageUrl;image.alt=button.dataset.imageTitle;document.getElementById('presidentEvidenceTitle').textContent=button.dataset.imageTitle;}));
+    document.getElementById('presidentEvidenceModal').addEventListener('hidden.bs.modal',()=>document.getElementById('presidentEvidenceImage').removeAttribute('src'));
+    document.querySelectorAll('.president-complete-button').forEach(button=>button.addEventListener('click',()=>{document.getElementById('presidentCompleteForm').action=button.dataset.completeUrl;document.getElementById('presidentCompleteTitle').textContent='Complete '+button.dataset.reference;}));
+    document.querySelectorAll('.maintenance-details-button').forEach(button=>button.addEventListener('click',()=>{document.getElementById('maintenanceComplaintModalTitle').textContent='Maintenance Complaint '+button.dataset.reference;document.getElementById('maintenanceDetailReference').textContent=button.dataset.reference;document.getElementById('maintenanceDetailRequester').textContent=button.dataset.requester;document.getElementById('maintenanceDetailUnit').textContent=button.dataset.unit;document.getElementById('maintenanceDetailIssue').textContent=button.dataset.issue;document.getElementById('maintenanceDetailDescription').textContent=button.dataset.description;document.getElementById('maintenanceDetailPriority').textContent=button.dataset.priority;document.getElementById('maintenanceDetailStatus').textContent=button.dataset.status;document.getElementById('maintenanceDetailSubmitted').textContent=button.dataset.submitted;}));
+});
+</script>
+@endsection
