@@ -6,16 +6,16 @@ use App\Support\FilledFormPdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-class RepairWorkPermitController extends Controller
+class RepairWorkPermitController extends RequestFormController
 {
     public function index(Request $request)
     {
-        $records = DB::table('repair_work_permits')
+        $records = $this->formRecords($request, 'repair_work_permits')
             ->select('id', 'unit_tower', 'applicant_name', 'contractor_company', 'proposed_start_on', 'permit_no', 'created_at')
             ->latest('id')->paginate(10);
 
         $formRecord = $request->filled('record')
-            ? DB::table('repair_work_permits')->find($request->integer('record'))
+            ? $this->formRecords($request, 'repair_work_permits')->find($request->integer('record'))
             : null;
         abort_if($request->filled('record') && ! $formRecord, 404);
         $formValues = $formRecord ? $this->formValues($formRecord) : [];
@@ -30,7 +30,7 @@ class RepairWorkPermitController extends Controller
 
     public function update(Request $request, int $record)
     {
-        abort_unless(DB::table('repair_work_permits')->where('id', $record)->exists(), 404);
+        abort_unless($this->formRecords($request, 'repair_work_permits')->where('id', $record)->exists(), 404);
 
         return $this->save($request, $record);
     }
@@ -84,7 +84,7 @@ class RepairWorkPermitController extends Controller
         $data['site_conditions'] = json_encode($data['site_conditions'] ?? []);
         $data['updated_at'] = now();
         if ($record) {
-            DB::table('repair_work_permits')->where('id', $record)->update($data);
+            $this->formRecords($request, 'repair_work_permits')->where('id', $record)->update($data);
         } else {
             $data['created_by'] = $request->user()->id;
             $data['created_at'] = now();

@@ -6,17 +6,17 @@ use App\Support\FilledFormPdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-class VisitorAccessFormController extends Controller
+class VisitorAccessFormController extends RequestFormController
 {
     public function index(Request $request)
     {
-        $records = DB::table('visitor_pre_authorizations')
+        $records = $this->formRecords($request, 'visitor_pre_authorizations')
             ->select('id', 'expected_arrival_at', 'visitor_full_name', 'unit_to_visit', 'resident_host', 'created_at')
             ->latest('id')
             ->paginate(10);
 
         $formRecord = $request->filled('record')
-            ? DB::table('visitor_pre_authorizations')->find($request->integer('record'))
+            ? $this->formRecords($request, 'visitor_pre_authorizations')->find($request->integer('record'))
             : null;
         abort_if($request->filled('record') && ! $formRecord, 404);
         $formValues = $formRecord ? $this->formValues($formRecord) : [];
@@ -31,7 +31,7 @@ class VisitorAccessFormController extends Controller
 
     public function update(Request $request, int $record)
     {
-        abort_unless(DB::table('visitor_pre_authorizations')->where('id', $record)->exists(), 404);
+        abort_unless($this->formRecords($request, 'visitor_pre_authorizations')->where('id', $record)->exists(), 404);
 
         return $this->save($request, $record);
     }
@@ -83,7 +83,7 @@ class VisitorAccessFormController extends Controller
         $data['access_log'] = json_encode($accessLog);
         $data['updated_at'] = now();
         if ($record) {
-            DB::table('visitor_pre_authorizations')->where('id', $record)->update($data);
+            $this->formRecords($request, 'visitor_pre_authorizations')->where('id', $record)->update($data);
         } else {
             $data['created_by'] = $request->user()->id;
             $data['created_at'] = now();

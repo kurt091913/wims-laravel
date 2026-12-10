@@ -6,16 +6,16 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
-class PetRegistrationController extends Controller
+class PetRegistrationController extends RequestFormController
 {
     public function index(Request $request)
     {
-        $records = DB::table('pet_registration_undertakings')
+        $records = $this->formRecords($request, 'pet_registration_undertakings')
             ->select('id', 'registration_no', 'unit_no', 'unit_owner_name', 'pet_name', 'species_breed', 'status', 'created_at')
             ->latest('id')
             ->paginate(10);
         $formRecord = $request->filled('record')
-            ? DB::table('pet_registration_undertakings')->find($request->integer('record'))
+            ? $this->formRecords($request, 'pet_registration_undertakings')->find($request->integer('record'))
             : null;
         abort_if($request->filled('record') && ! $formRecord, 404);
 
@@ -43,7 +43,7 @@ class PetRegistrationController extends Controller
 
     public function update(Request $request, int $record)
     {
-        abort_unless(DB::table('pet_registration_undertakings')->where('id', $record)->exists(), 404);
+        abort_unless($this->formRecords($request, 'pet_registration_undertakings')->where('id', $record)->exists(), 404);
 
         return $this->save($request, $record);
     }
@@ -79,7 +79,7 @@ class PetRegistrationController extends Controller
         $data['updated_at'] = now();
 
         if ($record) {
-            DB::table('pet_registration_undertakings')->where('id', $record)->update($data);
+            $this->formRecords($request, 'pet_registration_undertakings')->where('id', $record)->update($data);
         } else {
             $nextId = (int) DB::table('pet_registration_undertakings')->max('id') + 1;
             $data['registration_no'] = 'PET-'.str_pad((string) $nextId, 5, '0', STR_PAD_LEFT);

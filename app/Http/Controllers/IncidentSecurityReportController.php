@@ -6,14 +6,14 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
-class IncidentSecurityReportController extends Controller
+class IncidentSecurityReportController extends RequestFormController
 {
     public function index(Request $request)
     {
-        $records = DB::table('incident_accident_security_reports')
+        $records = $this->formRecords($request, 'incident_accident_security_reports')
             ->select('id', 'incident_no', 'occurred_at', 'exact_location', 'reported_by', 'status', 'created_at')
             ->latest('id')->paginate(10);
-        $formRecord = $request->filled('record') ? DB::table('incident_accident_security_reports')->find($request->integer('record')) : null;
+        $formRecord = $request->filled('record') ? $this->formRecords($request, 'incident_accident_security_reports')->find($request->integer('record')) : null;
         abort_if($request->filled('record') && ! $formRecord, 404);
         $formValues = $formRecord ? $this->formValues($formRecord) : [];
 
@@ -24,7 +24,7 @@ class IncidentSecurityReportController extends Controller
 
     public function update(Request $request, int $record)
     {
-        abort_unless(DB::table('incident_accident_security_reports')->where('id', $record)->exists(), 404);
+        abort_unless($this->formRecords($request, 'incident_accident_security_reports')->where('id', $record)->exists(), 404);
         return $this->save($request, $record);
     }
 
@@ -43,7 +43,7 @@ class IncidentSecurityReportController extends Controller
         $data['incident_types'] = json_encode($data['incident_types']);
         $data['immediate_responses'] = json_encode($data['immediate_responses'] ?? []);
         $data['updated_at'] = now();
-        if ($record) DB::table('incident_accident_security_reports')->where('id', $record)->update($data);
+        if ($record) $this->formRecords($request, 'incident_accident_security_reports')->where('id', $record)->update($data);
         else DB::table('incident_accident_security_reports')->insert($data + ['created_by' => $request->user()->id, 'created_at' => now()]);
 
         return redirect()->route('forms.incident-security-report.index', $record ? ['record' => $record] : [])->with('success', $record ? 'Incident report updated.' : 'Incident report saved.');

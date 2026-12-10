@@ -7,16 +7,16 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
-class MaintenanceWorkOrderController extends Controller
+class MaintenanceWorkOrderController extends RequestFormController
 {
     public function index(Request $request)
     {
-        $records = DB::table('maintenance_request_work_orders')
+        $records = $this->formRecords($request, 'maintenance_request_work_orders')
             ->select('id', 'request_no', 'request_date', 'requester_unit', 'priority', 'status', 'created_at')
             ->latest('id')->paginate(10);
 
         $formRecord = $request->filled('record')
-            ? DB::table('maintenance_request_work_orders')->find($request->integer('record'))
+            ? $this->formRecords($request, 'maintenance_request_work_orders')->find($request->integer('record'))
             : null;
         abort_if($request->filled('record') && ! $formRecord, 404);
         $formValues = $formRecord ? $this->formValues($formRecord) : [];
@@ -31,7 +31,7 @@ class MaintenanceWorkOrderController extends Controller
 
     public function update(Request $request, int $record)
     {
-        abort_unless(DB::table('maintenance_request_work_orders')->where('id', $record)->exists(), 404);
+        abort_unless($this->formRecords($request, 'maintenance_request_work_orders')->where('id', $record)->exists(), 404);
 
         return $this->save($request, $record);
     }
@@ -78,7 +78,7 @@ class MaintenanceWorkOrderController extends Controller
         $data['categories'] = json_encode($data['categories']);
         $data['updated_at'] = now();
         if ($record) {
-            DB::table('maintenance_request_work_orders')->where('id', $record)->update($data);
+            $this->formRecords($request, 'maintenance_request_work_orders')->where('id', $record)->update($data);
         } else {
             $data['created_by'] = $request->user()->id;
             $data['created_at'] = now();

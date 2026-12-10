@@ -6,19 +6,19 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
-class ComplaintFeedbackController extends Controller
+class ComplaintFeedbackController extends RequestFormController
 {
     public function index(Request $request)
     {
-        $records = DB::table('complaint_concern_feedbacks')->select('id','case_reference_no','complainant_name','unit_location','date_submitted','resolution_status','created_at')->latest('id')->paginate(10);
-        $formRecord = $request->filled('record') ? DB::table('complaint_concern_feedbacks')->find($request->integer('record')) : null;
+        $records = $this->formRecords($request, 'complaint_concern_feedbacks')->select('id','case_reference_no','complainant_name','unit_location','date_submitted','resolution_status','created_at')->latest('id')->paginate(10);
+        $formRecord = $request->filled('record') ? $this->formRecords($request, 'complaint_concern_feedbacks')->find($request->integer('record')) : null;
         abort_if($request->filled('record') && ! $formRecord, 404);
         $formValues = $formRecord ? $this->formValues($formRecord) : [];
         return view('forms.complaint-feedback.index', compact('records','formRecord','formValues'));
     }
 
     public function store(Request $request) { return $this->save($request); }
-    public function update(Request $request, int $record) { abort_unless(DB::table('complaint_concern_feedbacks')->where('id',$record)->exists(),404); return $this->save($request,$record); }
+    public function update(Request $request, int $record) { abort_unless($this->formRecords($request, 'complaint_concern_feedbacks')->where('id',$record)->exists(),404); return $this->save($request,$record); }
 
     private function save(Request $request, ?int $record = null)
     {
@@ -30,7 +30,7 @@ class ComplaintFeedbackController extends Controller
         ]);
         foreach(['contact_methods','categories'] as $field)$data[$field]=json_encode($data[$field]??[]);
         $data['updated_at']=now();
-        if($record)DB::table('complaint_concern_feedbacks')->where('id',$record)->update($data);
+        if($record)$this->formRecords($request, 'complaint_concern_feedbacks')->where('id',$record)->update($data);
         else DB::table('complaint_concern_feedbacks')->insert($data+['created_by'=>$request->user()->id,'created_at'=>now()]);
         return redirect()->route('forms.complaint-feedback.index',$record?['record'=>$record]:[])->with('success',$record?'Complaint / feedback record updated.':'Complaint / feedback record saved.');
     }

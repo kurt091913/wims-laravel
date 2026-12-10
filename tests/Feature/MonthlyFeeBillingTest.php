@@ -11,6 +11,36 @@ class MonthlyFeeBillingTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_creating_a_homeowners_fee_does_not_collect_notes(): void
+    {
+        $president = User::factory()->create(['role' => 'president']);
+        $building = DB::table('residential_buildings')->insertGetId(['name' => 'Test building', 'president_id' => $president->id]);
+        $floor = DB::table('building_floors')->insertGetId(['building_id' => $building, 'floor_number' => 1]);
+        $room = DB::table('building_rooms')->insertGetId(['floor_id' => $floor, 'room_no' => '101']);
+        $homeowner = User::factory()->create(['role' => 'homeowner', 'room_id' => $room, 'unit_no' => '101']);
+        $page = $this->actingAs($president)->get(route('monthly-fees.index'))->assertOk();
+        $document = new \DOMDocument;
+        $document->loadHTML($page->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
+        $xpath = new \DOMXPath($document);
+        $creationForm = '//form[@action="'.route('monthly-fees.store').'" and .//input[@name="billing_month"]]';
+
+        $this->assertSame(1, $xpath->query($creationForm)->length);
+        $this->assertSame(0, $xpath->query($creationForm.'//*[@name="notes"]')->length);
+
+        $this->post(route('monthly-fees.store'), [
+            'category' => 'monthly_due',
+            'billing_month' => '2026-09',
+            'amount' => 500,
+            'due_date' => '2026-09-30',
+            'notes' => 'Legacy form value',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('tbl_monthly_fee', [
+            'user_id' => $homeowner->id,
+            'billing_month' => '2026-09-01',
+            'notes' => null,
+        ]);
+    }
+
     public function test_president_bills_all_homeowners_and_preserves_existing_bills(): void
     {
         $president=User::factory()->create(['role'=>'president']);

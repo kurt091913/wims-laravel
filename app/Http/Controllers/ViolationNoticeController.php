@@ -6,16 +6,16 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
-class ViolationNoticeController extends Controller
+class ViolationNoticeController extends RequestFormController
 {
     public function index(Request $request)
     {
-        $records = DB::table('violation_notices')
+        $records = $this->formRecords($request, 'violation_notices')
             ->select('id', 'control_no', 'notice_no', 'recipient_unit', 'issued_at', 'compliance_status', 'created_at')
             ->latest('id')
             ->paginate(10);
         $formRecord = $request->filled('record')
-            ? DB::table('violation_notices')->find($request->integer('record'))
+            ? $this->formRecords($request, 'violation_notices')->find($request->integer('record'))
             : null;
         abort_if($request->filled('record') && ! $formRecord, 404);
 
@@ -33,7 +33,7 @@ class ViolationNoticeController extends Controller
 
     public function update(Request $request, int $record)
     {
-        abort_unless(DB::table('violation_notices')->where('id', $record)->exists(), 404);
+        abort_unless($this->formRecords($request, 'violation_notices')->where('id', $record)->exists(), 404);
 
         return $this->save($request, $record);
     }
@@ -70,7 +70,7 @@ class ViolationNoticeController extends Controller
         $data['updated_at'] = now();
 
         if ($record) {
-            DB::table('violation_notices')->where('id', $record)->update($data);
+            $this->formRecords($request, 'violation_notices')->where('id', $record)->update($data);
         } else {
             $nextId = (int) DB::table('violation_notices')->max('id') + 1;
             $data['control_no'] = 'NVC-'.str_pad((string) $nextId, 5, '0', STR_PAD_LEFT);

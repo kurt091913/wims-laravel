@@ -5,16 +5,16 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-class WasteMovingPermitController extends Controller
+class WasteMovingPermitController extends RequestFormController
 {
     public function index(Request $request)
     {
-        $records = DB::table('waste_moving_permits')
+        $records = $this->formRecords($request, 'waste_moving_permits')
             ->select('id', 'control_no', 'requester_unit', 'activities', 'requested_from', 'closed_at', 'created_at')
             ->latest('id')
             ->paginate(10);
         $formRecord = $request->filled('record')
-            ? DB::table('waste_moving_permits')->find($request->integer('record'))
+            ? $this->formRecords($request, 'waste_moving_permits')->find($request->integer('record'))
             : null;
         abort_if($request->filled('record') && ! $formRecord, 404);
 
@@ -32,7 +32,7 @@ class WasteMovingPermitController extends Controller
 
     public function update(Request $request, int $record)
     {
-        abort_unless(DB::table('waste_moving_permits')->where('id', $record)->exists(), 404);
+        abort_unless($this->formRecords($request, 'waste_moving_permits')->where('id', $record)->exists(), 404);
 
         return $this->save($request, $record);
     }
@@ -78,7 +78,7 @@ class WasteMovingPermitController extends Controller
         $data['updated_at'] = now();
 
         if ($record) {
-            DB::table('waste_moving_permits')->where('id', $record)->update($data);
+            $this->formRecords($request, 'waste_moving_permits')->where('id', $record)->update($data);
         } else {
             $nextId = (int) DB::table('waste_moving_permits')->max('id') + 1;
             $data['control_no'] = 'WMP-'.str_pad((string) $nextId, 5, '0', STR_PAD_LEFT);

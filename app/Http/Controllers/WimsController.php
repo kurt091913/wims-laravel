@@ -1118,7 +1118,7 @@ class WimsController extends Controller
     }
     public function storeMonthlyFee(Request $r) {
         $this->assertPresidentCanManageFee($r->user());
-        $d=$r->validate(['category'=>['required',Rule::in([...array_keys(self::FEE_CATEGORIES), 'other'])],'other_category'=>'nullable|string|max:40','billing_month'=>'required|date_format:Y-m','amount'=>'required|numeric|min:0','due_date'=>'required|date','notes'=>'nullable|max:2000']);
+        $d=$r->validate(['category'=>['required',Rule::in([...array_keys(self::FEE_CATEGORIES), 'other'])],'other_category'=>'nullable|string|max:40','billing_month'=>'required|date_format:Y-m','amount'=>'required|numeric|min:0','due_date'=>'required|date']);
         $d['category'] = $this->resolvedFeeCategory($d['category'], $d['other_category'] ?? null);
         unset($d['other_category']);
         $d['billing_month'].='-01';

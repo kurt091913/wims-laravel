@@ -9,7 +9,6 @@
     <div class="col-md-2"><label class="form-label">Billing month</label><input class="form-control" type="month" name="billing_month" value="{{ old('billing_month',now()->format('Y-m')) }}" required></div>
     <div class="col-md-2"><label class="form-label">Amount</label><input class="form-control" type="number" name="amount" min="0" step="0.01" value="{{ old('amount') }}" required></div>
     <div class="col-md-2"><label class="form-label">Due date</label><input class="form-control" type="date" name="due_date" value="{{ old('due_date') }}" required></div>
-    <div class="col-md-3"><label class="form-label">Notes</label><input class="form-control" name="notes" value="{{ old('notes') }}"></div>
     <div><button class="btn btn-success"><x-button-icon name="plus" />Create due</button></div>
 </form></div></div>
 

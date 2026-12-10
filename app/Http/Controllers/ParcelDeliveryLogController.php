@@ -5,16 +5,16 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-class ParcelDeliveryLogController extends Controller
+class ParcelDeliveryLogController extends RequestFormController
 {
     public function index(Request $request)
     {
-        $records = DB::table('parcel_delivery_logs')
+        $records = $this->formRecords($request, 'parcel_delivery_logs')
             ->select('id', 'control_no', 'shift_date', 'log_checked_by', 'created_at')
             ->latest('id')
             ->paginate(10);
         $formRecord = $request->filled('record')
-            ? DB::table('parcel_delivery_logs')->find($request->integer('record'))
+            ? $this->formRecords($request, 'parcel_delivery_logs')->find($request->integer('record'))
             : null;
         abort_if($request->filled('record') && ! $formRecord, 404);
 
@@ -32,7 +32,7 @@ class ParcelDeliveryLogController extends Controller
 
     public function update(Request $request, int $record)
     {
-        abort_unless(DB::table('parcel_delivery_logs')->where('id', $record)->exists(), 404);
+        abort_unless($this->formRecords($request, 'parcel_delivery_logs')->where('id', $record)->exists(), 404);
 
         return $this->save($request, $record);
     }
@@ -62,7 +62,7 @@ class ParcelDeliveryLogController extends Controller
         $data['updated_at'] = now();
 
         if ($record) {
-            DB::table('parcel_delivery_logs')->where('id', $record)->update($data);
+            $this->formRecords($request, 'parcel_delivery_logs')->where('id', $record)->update($data);
         } else {
             $nextId = (int) DB::table('parcel_delivery_logs')->max('id') + 1;
             $data['control_no'] = 'PDL-'.str_pad((string) $nextId, 5, '0', STR_PAD_LEFT);
