@@ -94,7 +94,7 @@ class WimsController extends Controller
         if($r->user()->role==='president')return $this->presidentDashboard($r);
         if($r->user()->role==='homeowner')return $this->homeownerDashboard($r);
         $complaints=DB::table('complaints'); if($r->user()->role==='homeowner')$complaints->where('requester_id',$r->user()->id);
-        return view('dashboard',['stats'=>['Open maintenance complaints'=>(clone $complaints)->whereNotIn('status',['closed','rejected','cancelled'])->count(),'Active jobs'=>DB::table('job_orders')->whereNotIn('status',['completed','verified','cancelled'])->count(),'Inventory items'=>DB::table('inventory_items')->where('is_active',1)->count(),'Low stock'=>DB::table('inventory_items')->whereColumn('quantity','<=','reorder_level')->count()],'recent'=>$complaints->latest()->get()]);
+        return view('dashboard',['stats'=>['Open maintenance complaints'=>(clone $complaints)->whereNotIn('status',['closed','rejected','cancelled','declined'])->count(),'Active jobs'=>DB::table('job_orders')->whereNotIn('status',['completed','verified','cancelled'])->count(),'Inventory items'=>DB::table('inventory_items')->where('is_active',1)->count(),'Low stock'=>DB::table('inventory_items')->whereColumn('quantity','<=','reorder_level')->count()],'recent'=>$complaints->latest()->get()]);
     }
     private function homeownerDashboard(Request $r) {
         $filters=$r->validate(['submitted_search'=>'nullable|string|max:255','maintenance_search'=>'nullable|string|max:255']);
@@ -276,7 +276,7 @@ class WimsController extends Controller
         if(!empty($filters['location']))$q->where('c.location','like','%'.trim($filters['location']).'%');
         if(!empty($filters['requester_id']))$q->where('c.requester_id',$filters['requester_id']);
         if(!empty($filters['status'])){
-            if($filters['status']==='submitted')$q->whereNotExists(fn($job)=>$job->selectRaw('1')->from('job_orders as filtered_job')->whereColumn('filtered_job.complaint_id','c.id'));
+            if($filters['status']==='submitted')$q->where('c.status','submitted')->whereNotExists(fn($job)=>$job->selectRaw('1')->from('job_orders as filtered_job')->whereColumn('filtered_job.complaint_id','c.id'));
             elseif($filters['status']==='completed')$q->whereExists(fn($job)=>$job->selectRaw('1')->from('job_orders as filtered_job')->whereColumn('filtered_job.complaint_id','c.id')->whereIn('filtered_job.status',['completed','verified']));
             else $q->whereExists(fn($job)=>$job->selectRaw('1')->from('job_orders as filtered_job')->whereColumn('filtered_job.complaint_id','c.id')->whereNotIn('filtered_job.status',['completed','verified']));
         }
@@ -305,6 +305,15 @@ class WimsController extends Controller
     public function reviewComplaint(Request $r,int $id) {
         $d=$r->validate(['status'=>'required|in:under_review,approved,rejected,closed','review_notes'=>'nullable|max:1000']); $this->updateNotifiedRecord('complaints',$id,[...$d,'reviewed_by'=>$r->user()->id,'reviewed_at'=>now(),'updated_at'=>now()]); return back()->with('success','Complaint reviewed.');
     }
+    public function declineComplaint(Request $r,int $id) {
+        $complaint=DB::table('complaints')->where('id',$id)->where('requester_id',$r->user()->id)->first();
+        abort_unless($complaint,403);
+        if($complaint->status!=='submitted' || DB::table('job_orders')->where('complaint_id',$id)->exists()){
+            throw ValidationException::withMessages(['complaint'=>'Only a submitted complaint without a job order can be declined.']);
+        }
+        $this->updateNotifiedRecord('complaints',$id,['status'=>'declined','updated_at'=>now()]);
+        return back()->with('success','Complaint declined.');
+    }
     public function neighbourhoodComplaints(Request $r) {
         $dateToRules=['nullable','date'];
         if($r->filled('date_from'))$dateToRules[]='after_or_equal:date_from';
@@ -327,7 +336,7 @@ class WimsController extends Controller
         if(!empty($filters['requester_id']))$q->where('c.requester_id',$filters['requester_id']);
         if(!empty($filters['status'])){
             if($filters['status']==='completed')$q->whereIn('c.status',['completed','resolved']);
-            else $q->whereNotIn('c.status',['completed','resolved']);
+            else $q->where('c.status','submitted');
         }
         $requesters=DB::table('users as u')->join('tbl_neigbor_complaint as c','c.requester_id','=','u.id')->select('u.id','u.name')->distinct()->orderBy('u.name');
         if($r->user()->role==='homeowner')$requesters->where('u.id',$r->user()->id);
@@ -355,6 +364,15 @@ class WimsController extends Controller
         $d=$r->validate(['status'=>'required|in:under_review,rejected','review_notes'=>'nullable|max:2000']);
         $this->updateNotifiedRecord('tbl_neigbor_complaint',$id,[...$d,'reviewed_by'=>$r->user()->id,'reviewed_at'=>now(),'updated_at'=>now()]);
         return back()->with('success','Homeowner complaint updated.');
+    }
+    public function declineNeighbourhoodComplaint(Request $r,int $id) {
+        $complaint=DB::table('tbl_neigbor_complaint')->where('id',$id)->where('requester_id',$r->user()->id)->first();
+        abort_unless($complaint,403);
+        if($complaint->status!=='submitted'){
+            throw ValidationException::withMessages(['complaint'=>'Only an ongoing complaint can be declined.']);
+        }
+        $this->updateNotifiedRecord('tbl_neigbor_complaint',$id,['status'=>'declined','review_notes'=>'Declined by homeowner.','reviewed_by'=>$r->user()->id,'reviewed_at'=>now(),'updated_at'=>now()]);
+        return back()->with('success','Complaint declined.');
     }
     public function completeNeighbourhoodComplaint(Request $r,int $id) {
         $d=$r->validate(['review_notes'=>'nullable|string|max:2000','evidence'=>'required|image|mimes:jpg,jpeg,png,webp|max:5120'],['evidence.max'=>'Photo evidence must not exceed 5 MB.']);
@@ -398,6 +416,7 @@ class WimsController extends Controller
                 'job_no'=>DB::table('job_orders as j')->select('j.job_no')->whereColumn('j.complaint_id','c.id')->latest('j.id')->limit(1),
                 'job_status'=>DB::table('job_orders as j')->select('j.status')->whereColumn('j.complaint_id','c.id')->latest('j.id')->limit(1),
                 'technician_type'=>DB::table('job_orders as j')->select('j.technician_type')->whereColumn('j.complaint_id','c.id')->latest('j.id')->limit(1),
+                'other_technician'=>DB::table('job_orders as j')->select('j.other_technician')->whereColumn('j.complaint_id','c.id')->latest('j.id')->limit(1),
                 'assigned_technician'=>DB::table('job_orders as j')->join('users as technician','technician.id','=','j.assigned_to')->select('technician.name')->whereColumn('j.complaint_id','c.id')->latest('j.id')->limit(1),
                 'completion_evidence_id'=>DB::table('tbl_evidence as e')->select('e.id')
                     ->join('job_orders as j','j.id','=','e.record_id')
@@ -428,7 +447,7 @@ class WimsController extends Controller
             'location'=>'nullable|string|max:255',
         ]);
         $q=DB::table('job_orders as j')->join('complaints as c','c.id','=','j.complaint_id')->join('users as technician','technician.id','=','j.assigned_to')
-            ->select('j.id','j.job_no','j.status','j.assigned_to','j.technician_type','j.created_at','j.completed_at','j.completion_notes','c.status as complaint_status','c.location','c.description','technician.name as assigned_technician')
+            ->select('j.id','j.job_no','j.status','j.assigned_to','j.technician_type','j.other_technician','j.created_at','j.completed_at','j.completion_notes','c.status as complaint_status','c.location','c.description','technician.name as assigned_technician')
             ->addSelect([
                 'photo_id'=>$this->latestEvidenceId('complaint','c.id'),
                 'completion_evidence_id'=>$this->latestEvidenceId('job_order','j.id'),
@@ -446,7 +465,8 @@ class WimsController extends Controller
         ]);
     }
     public function storeJob(Request $r) {
-        $d=$r->validate(['complaint_id'=>'required|exists:complaints,id','technician_type'=>['required',Rule::in(['aircon','plumbing','electrical'])],'instructions'=>'required|max:2000','scheduled_date'=>'required|date|after_or_equal:today']);
+        $d=$r->validate(['complaint_id'=>'required|exists:complaints,id','technician_type'=>['required',Rule::in(['aircon','plumbing','electrical','others'])],'other_technician'=>'nullable|required_if:technician_type,others|string|max:100','instructions'=>'required|max:2000','scheduled_date'=>'required|date|after_or_equal:today']);
+        if($d['technician_type']!=='others')$d['other_technician']=null;
         if(DB::table('job_orders')->where('complaint_id',$d['complaint_id'])->exists())throw ValidationException::withMessages(['complaint_id'=>'A job order already exists for this maintenance complaint.']);
         $complaint=DB::table('complaints')->find($d['complaint_id']);
         $technician=$this->technicianFor($d['technician_type']);
@@ -458,8 +478,9 @@ class WimsController extends Controller
         return back()->with('success','Job order created.');
     }
     private function technicianFor(string $type): ?User {
-        $keywords=match($type){'aircon'=>['aircon','air con','hvac'],'plumbing'=>['plumb'],'electrical'=>['elect'],'default'=>[]};
+        $keywords=match($type){'aircon'=>['aircon','air con','hvac'],'plumbing'=>['plumb'],'electrical'=>['elect'],'others'=>[]};
         $technicians=User::where('role','maintenance')->where('is_active',1);
+        if(!$keywords)return $technicians->orderBy('name')->first();
         $specialist=(clone $technicians)->where(function($q)use($keywords){foreach($keywords as $keyword)$q->orWhere('name','like','%'.$keyword.'%');})->first();
         return $specialist??$technicians->orderBy('name')->first();
     }

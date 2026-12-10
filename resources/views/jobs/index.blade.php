@@ -43,7 +43,9 @@
         </td>
         <td>@if($c->job_status)<span class="badge badge-soft">{{ str($c->job_status)->replace('_',' ')->title() }}</span>@else<span class="text-muted">&mdash;</span>@endif</td>
         <td>
-            @if($c->technician_type)
+            @if($c->technician_type === 'others' && $c->other_technician)
+                {{ $c->other_technician }}
+            @elseif($c->technician_type)
                 {{ str($c->technician_type)->title() }} Technician
             @elseif($c->assigned_technician && strcasecmp($c->assigned_technician,'Maintenance Technician')!==0)
                 {{ $c->assigned_technician }}
@@ -72,7 +74,8 @@
                 <input type="hidden" id="jobComplaintId" name="complaint_id">
                 <div class="alert alert-light border"><strong id="jobComplaintReference"></strong><br><span id="jobComplaintLocation" class="text-muted"></span></div>
                 <div class="mb-3"><label class="form-label" for="jobInstructions">Instructions</label><textarea class="form-control" id="jobInstructions" name="instructions" rows="3" required></textarea></div>
-                <div class="mb-3"><label class="form-label" for="jobTechnicianType">Technician</label><select class="form-select" id="jobTechnicianType" name="technician_type" required><option value="">Select technician</option><option value="aircon">Aircon Technician</option><option value="plumbing">Plumbing Technician</option><option value="electrical">Electrical Technician</option></select></div>
+                <div class="mb-3"><label class="form-label" for="jobTechnicianType">Technician</label><select class="form-select" id="jobTechnicianType" name="technician_type" required><option value="">Select technician</option><option value="aircon">Aircon Technician</option><option value="plumbing">Plumbing Technician</option><option value="electrical">Electrical Technician</option><option value="others">Others</option></select></div>
+                <div class="mb-3" id="otherTechnicianGroup" hidden><label class="form-label" for="otherTechnician">Specify technician</label><input class="form-control" id="otherTechnician" name="other_technician" maxlength="100" placeholder="Enter technician or company name" disabled></div>
                 <div><label class="form-label" for="jobScheduledDate">Target Date / Schedule</label><input class="form-control" id="jobScheduledDate" type="date" name="scheduled_date" min="{{ now()->toDateString() }}" required></div>
             </div>
             <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal"><x-button-icon name="close" />Cancel</button><button class="btn btn-success"><x-button-icon name="plus" />Create Job Order</button></div>
@@ -105,11 +108,23 @@
 <script>
 document.addEventListener('DOMContentLoaded',()=>{
     const createModal=document.getElementById('createJobModal');
+    const technicianType=document.getElementById('jobTechnicianType');
+    const otherTechnicianGroup=document.getElementById('otherTechnicianGroup');
+    const otherTechnician=document.getElementById('otherTechnician');
+    const syncOtherTechnician=()=>{
+        const isOther=technicianType.value==='others';
+        otherTechnicianGroup.hidden=!isOther;
+        otherTechnician.disabled=!isOther;
+        otherTechnician.required=isOther;
+        if(!isOther)otherTechnician.value='';
+    };
+    technicianType.addEventListener('change',syncOtherTechnician);
     if(createModal)createModal.addEventListener('show.bs.modal',event=>{
         const button=event.relatedTarget;
         document.getElementById('jobComplaintId').value=button.dataset.complaintId;
         document.getElementById('jobComplaintReference').textContent=button.dataset.complaintReference;
         document.getElementById('jobComplaintLocation').textContent=button.dataset.complaintLocation;
+        syncOtherTechnician();
     });
 
     const updateModal=document.getElementById('updateJobModal');

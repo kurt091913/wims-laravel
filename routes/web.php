@@ -119,9 +119,11 @@ Route::middleware('auth')->group(function(){
     Route::get('/',[WimsController::class,'dashboard'])->middleware('module:dashboard')->name('dashboard');
     Route::get('/complaints',[WimsController::class,'complaints'])->middleware('module:maintenance_complaints')->name('complaints.index');
     Route::post('/complaints',[WimsController::class,'storeComplaint'])->middleware(['module:maintenance_complaints','role:admin,homeowner'])->name('complaints.store');
+    Route::patch('/complaints/{id}/decline',[WimsController::class,'declineComplaint'])->middleware(['module:maintenance_complaints','role:homeowner'])->whereNumber('id')->name('complaints.decline');
     Route::patch('/complaints/{id}',[WimsController::class,'reviewComplaint'])->middleware(['module:maintenance_complaints','role:admin'])->name('complaints.review');
     Route::get('/neighbourhood-complaints',[WimsController::class,'neighbourhoodComplaints'])->middleware('module:neighbourhood_complaint')->name('neighbourhood-complaints.index');
     Route::post('/neighbourhood-complaints',[WimsController::class,'storeNeighbourhoodComplaint'])->middleware(['module:neighbourhood_complaint','role:homeowner'])->name('neighbourhood-complaints.store');
+    Route::patch('/neighbourhood-complaints/{id}/decline',[WimsController::class,'declineNeighbourhoodComplaint'])->middleware(['module:neighbourhood_complaint','role:homeowner'])->whereNumber('id')->name('neighbourhood-complaints.decline');
     Route::patch('/neighbourhood-complaints/{id}',[WimsController::class,'reviewNeighbourhoodComplaint'])->middleware(['module:neighbourhood_complaint','role:admin,president'])->name('neighbourhood-complaints.review');
     Route::patch('/neighbourhood-complaints/{id}/complete',[WimsController::class,'completeNeighbourhoodComplaint'])->middleware(['module:neighbourhood_complaint','role:admin,president'])->name('neighbourhood-complaints.complete');
     Route::get('/jobs',[WimsController::class,'jobs'])->middleware('module:job_order')->name('jobs.index');

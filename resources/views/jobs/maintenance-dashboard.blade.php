@@ -29,7 +29,7 @@
             @if($job->photo_id)<button type="button" class="btn btn-sm btn-outline-success" data-bs-toggle="modal" data-bs-target="#maintenanceImageModal" data-image-url="{{ route('evidence.show',$job->photo_id) }}" data-image-title="Complaint photo {{ $job->job_no }}"><x-button-icon name="photo" />View Attachment</button>
             @else<button type="button" class="btn btn-sm btn-outline-secondary" disabled><x-button-icon name="photo" />View Attachment</button>@endif
         </td>
-        <td>@if($job->technician_type){{ str($job->technician_type)->title() }} Technician@elseif($job->assigned_technician && strcasecmp($job->assigned_technician,'Maintenance Technician')!==0){{ $job->assigned_technician }}@else<span class="text-muted">&mdash;</span>@endif</td>
+        <td>@if($job->technician_type === 'others' && $job->other_technician){{ $job->other_technician }}@elseif($job->technician_type){{ str($job->technician_type)->title() }} Technician@elseif($job->assigned_technician && strcasecmp($job->assigned_technician,'Maintenance Technician')!==0){{ $job->assigned_technician }}@else<span class="text-muted">&mdash;</span>@endif</td>
         <td>
             @if($jobIsCompleted && $job->completion_evidence_id)<button type="button" class="btn btn-sm btn-outline-success" data-bs-toggle="modal" data-bs-target="#maintenanceImageModal" data-image-url="{{ route('evidence.show',$job->completion_evidence_id) }}" data-image-title="Completion evidence {{ $job->job_no }}"><x-button-icon name="view" />View Attachment</button>
             @else<button type="button" class="btn btn-sm btn-outline-secondary" disabled><x-button-icon name="view" />View Attachment</button>@endif

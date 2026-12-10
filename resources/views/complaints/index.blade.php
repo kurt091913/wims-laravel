@@ -26,10 +26,11 @@
 </div>
 
 <div class="card shadow-sm" id="complaints-list"><div class="table-responsive"><table class="table align-middle mb-0">
-    <thead><tr><th>#</th><th>Reference</th><th>Requester</th><th>Unit #</th><th>Description</th><th>Photo</th><th>Status</th><th>View Attachment</th></tr></thead>
+    <thead><tr><th>#</th><th>Reference</th><th>Requester</th><th>Unit #</th><th>Description</th><th>Photo</th><th>Status</th>@if(auth()->user()->hasRole('homeowner'))<th>Action</th>@endif<th>View Attachment</th></tr></thead>
     <tbody>@forelse($complaints as $c)
     @php($jobIsCompleted = in_array(strtolower((string) $c->job_status), ['completed', 'verified'], true))
     @php($reference = $c->job_id && ! $jobIsCompleted ? preg_replace('/^MC-/i', 'JO-', $c->complaint_no) : $c->complaint_no)
+    @php($displayStatus = $jobIsCompleted ? 'Completed' : ($c->job_id ? 'Job Order' : ($c->status === 'declined' ? 'Declined' : ($c->status === 'rejected' ? 'Rejected' : 'Ongoing'))))
     <tr>
         <td>{{ $complaints->firstItem() + $loop->index }}</td>
         <td><strong>{{ $reference }}</strong></td>
@@ -38,8 +39,9 @@
         <td>{{ $c->description }}</td>
         <td>@if($c->photo_id)<button type="button" class="btn btn-sm btn-outline-success" data-bs-toggle="modal" data-bs-target="#evidenceModal" data-image-url="{{ route('evidence.show',$c->photo_id) }}" data-image-title="Complaint photo {{ $c->complaint_no }}"><x-button-icon name="photo" />View Attachment</button>@else<span class="text-muted">&mdash;</span>@endif</td>
         <td>
-            <span class="badge {{ $c->job_id ? 'badge-soft' : 'badge-submitted' }}">{{ $jobIsCompleted ? 'Completed' : ($c->job_id ? 'Job Order' : 'Ongoing') }}</span>
+            <span class="badge {{ in_array($c->status,['declined','rejected'],true) ? 'badge-status-cancelled' : ($c->job_id ? 'badge-soft' : 'badge-submitted') }}">{{ $displayStatus }}</span>
         </td>
+        @if(auth()->user()->hasRole('homeowner'))<td>@if($c->status === 'submitted' && ! $c->job_id)<form method="post" action="{{ route('complaints.decline',$c->id) }}">@csrf @method('PATCH')<button class="btn btn-sm btn-outline-danger"><x-button-icon name="close" />Decline</button></form>@else<span class="text-muted">&mdash;</span>@endif</td>@endif
         <td>
             @if($jobIsCompleted && $c->completion_evidence_id)
                 <button type="button" class="btn btn-sm btn-outline-success" data-bs-toggle="modal" data-bs-target="#evidenceModal" data-image-url="{{ route('evidence.show',$c->completion_evidence_id) }}" data-image-title="Completion evidence {{ $c->complaint_no }}"><x-button-icon name="view" />View Attachment</button>
@@ -47,7 +49,7 @@
                 <button type="button" class="btn btn-sm btn-outline-secondary" disabled><x-button-icon name="view" />View Attachment</button>
             @endif
         </td>
-    </tr>@empty<tr><td colspan="8" class="text-center py-4 text-muted">No complaints found.</td></tr>@endforelse</tbody>
+    </tr>@empty<tr><td colspan="{{ auth()->user()->hasRole('homeowner') ? 9 : 8 }}" class="text-center py-4 text-muted">No complaints found.</td></tr>@endforelse</tbody>
 </table></div>
 @if($complaints->hasPages())<div class="card-footer bg-white border-0 px-4 py-3">{{ $complaints->fragment('complaints-list')->onEachSide(1)->links() }}</div>@endif
 </div>

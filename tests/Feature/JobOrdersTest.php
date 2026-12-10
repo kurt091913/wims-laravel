@@ -29,6 +29,7 @@ class JobOrdersTest extends TestCase
             ->assertSee('Aircon Technician')
             ->assertSee('Plumbing Technician')
             ->assertSee('Electrical Technician')
+            ->assertSee('Others')
             ->assertSee('Target Date / Schedule');
     }
 
@@ -60,6 +61,24 @@ class JobOrdersTest extends TestCase
         ]);
         $this->assertMatchesRegularExpression('/^JO-\d{12}$/',DB::table('job_orders')->where('complaint_id',$complaintId)->value('job_no'));
         $this->assertDatabaseHas('complaints',['id'=>$complaintId,'status'=>'in_progress']);
+    }
+
+    public function test_job_order_accepts_the_others_technician_type(): void
+    {
+        $admin=User::factory()->create(['role'=>'admin']);
+        $maintenance=User::factory()->create(['role'=>'maintenance']);
+        ModuleAccess::ensureFor($admin);
+        $complaintId=DB::table('complaints')->insertGetId([
+            'complaint_no'=>'MC-OTHERS-TECHNICIAN','requester_id'=>$admin->id,'location'=>'Lobby',
+            'title'=>'Maintenance complaint','description'=>'General repair','created_at'=>now(),'updated_at'=>now(),
+        ]);
+
+        $this->actingAs($admin)->post(route('jobs.store'),[
+            'complaint_id'=>$complaintId,'technician_type'=>'others','other_technician'=>'Elevator Service Co.','instructions'=>'Inspect the reported issue.',
+            'scheduled_date'=>now()->toDateString(),
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('job_orders',['complaint_id'=>$complaintId,'assigned_to'=>$maintenance->id,'technician_type'=>'others','other_technician'=>'Elevator Service Co.']);
     }
 
     public function test_job_order_filters_work_together(): void

@@ -63,7 +63,7 @@
     </form>
     <div class="table-responsive">
         <table class="table align-middle mb-0">
-            <thead><tr><th scope="col">#</th><th>Job Order</th><th>Issue</th><th>Unit #</th>@if($maintenance)<th>Priority</th>@endif<th>Status</th><th>Submitted</th></tr></thead>
+            <thead><tr><th scope="col">#</th><th>Job Order</th><th>Issue</th><th>Unit #</th>@if($maintenance)<th>Priority</th>@endif<th>Status</th><th>Action</th><th>Submitted</th></tr></thead>
             <tbody>
             @forelse($records as $record)
                 @php
@@ -77,7 +77,7 @@
                         'approved' => 'badge-status-approved',
                         'assigned', 'accepted', 'in_progress', 'on_hold' => 'badge-status-progress',
                         'completed', 'closed' => 'badge-status-completed',
-                        'rejected', 'cancelled' => 'badge-status-cancelled',
+                        'rejected', 'cancelled', 'declined' => 'badge-status-cancelled',
                         default => 'badge-status-default',
                     };
                 @endphp
@@ -87,10 +87,11 @@
                     <td>{{ $record->title }}</td><td>{{ $record->location }}</td>
                     @if($maintenance)<td>{{ str($record->priority)->title() }}</td>@endif
                     <td><span class="badge {{ $statusClass }}">{{ $status === 'submitted' ? 'Ongoing' : str($status)->replace('_',' ')->title() }}</span></td>
+                    <td>@if($status === 'submitted')<form method="post" action="{{ $maintenance ? route('complaints.decline',$record->id) : route('neighbourhood-complaints.decline',$record->id) }}">@csrf @method('PATCH')<button class="btn btn-sm btn-outline-danger"><x-button-icon name="close" />Decline</button></form>@else<span class="text-muted">&mdash;</span>@endif</td>
                     <td class="text-nowrap">{{ $record->created_at }}</td>
                 </tr>
             @empty
-                <tr><td colspan="{{ $maintenance ? 7 : 6 }}" class="text-center text-muted py-4">{{ $searchValue !== '' ? 'No complaints match your search.' : $emptyMessage }}</td></tr>
+                <tr><td colspan="{{ $maintenance ? 8 : 7 }}" class="text-center text-muted py-4">{{ $searchValue !== '' ? 'No complaints match your search.' : $emptyMessage }}</td></tr>
             @endforelse
             </tbody>
         </table>
